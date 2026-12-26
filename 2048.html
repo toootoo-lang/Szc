@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>2048</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:radial-gradient(circle at 50% 0,#3b2a7a,#140c33 70%);color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none;overflow:hidden}
+#app{max-width:480px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:12px;height:100%;justify-content:center}
+.top{display:flex;align-items:center;gap:8px}
+h1{margin:0;font-size:44px;flex:1;background:linear-gradient(90deg,#ffd35a,#ff7ab8);-webkit-background-clip:text;color:transparent}
+.box{background:#ffffff1c;border-radius:12px;padding:6px 12px;text-align:center;min-width:72px}
+.box small{display:block;font-size:11px;opacity:.7;text-transform:uppercase}
+.box b{font-size:20px}
+.row{display:flex;gap:8px}
+button{flex:1;border:0;border-radius:12px;padding:12px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#ff5fa2,#7a4bff);box-shadow:0 4px 0 #3b1d8a}
+button.alt{background:#ffffff26;box-shadow:0 4px 0 #0005}
+button:active{transform:translateY(3px);box-shadow:none}
+#board{position:relative;width:100%;aspect-ratio:1;background:#0006;border-radius:16px;padding:10px}
+.cell,.tile{position:absolute;width:calc((100% - 20px - 30px)/4);height:calc((100% - 20px - 30px)/4);border-radius:10px}
+.cell{background:#ffffff14}
+.tile{display:flex;align-items:center;justify-content:center;font-weight:800;transition:left .11s,top .11s;color:#fff}
+.tile.new{animation:pop .18s}.tile.merge{animation:bump .18s}
+@keyframes pop{from{transform:scale(.3)}to{transform:scale(1)}}
+@keyframes bump{50%{transform:scale(1.18)}}
+#msg{position:absolute;inset:0;border-radius:16px;background:#140c33dd;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-size:28px;font-weight:800;text-align:center;padding:20px}
+#msg button{flex:none;width:70%}
+.hint{text-align:center;font-size:13px;opacity:.6}
+</style></head><body>
+<div id="app">
+ <div class="top"><h1>2048</h1>
+  <div class="box"><small>Счёт</small><b id="sc">0</b></div>
+  <div class="box"><small>Рекорд</small><b id="bs">0</b></div></div>
+ <div class="row"><button class="alt" id="undo">↩ Отмена</button><button id="new">Новая игра</button></div>
+ <div id="board"><div id="msg"><div id="mt"></div><button id="mb"></button></div></div>
+ <div class="hint">Свайпайте по полю. Одинаковые плитки сливаются.</div>
+</div>
+<script>
+(function(){
+var N=4,KEY="g2048_v1",grid,score,best=0,prev=null,over=false,won=false,keepGoing=false;
+var board=document.getElementById("board"),msg=document.getElementById("msg");
+var COL={2:"#6b5bd6",4:"#7c63e8",8:"#d9742b",16:"#e8622a",32:"#e84a3b",64:"#e0245e",128:"#c9a227",256:"#d6ad1c",512:"#e3b80f",1024:"#f0c400",2048:"#ffd700"};
+function ls(f){try{return f()}catch(e){return null}}
+function load(){var d=ls(function(){return JSON.parse(localStorage.getItem(KEY))});
+ if(d&&d.best)best=d.best;
+ if(d&&d.grid&&d.grid.length===N&&!d.over){grid=d.grid;score=d.score||0;won=!!d.won;keepGoing=!!d.keep;return true}
+ return false}
+function save(){ls(function(){localStorage.setItem(KEY,JSON.stringify({grid:grid,score:score,best:best,over:over,won:won,keep:keepGoing}))})}
+function empty(){var g=[];for(var i=0;i<N;i++){g.push([0,0,0,0])}return g}
+function spawn(){var f=[];for(var r=0;r<N;r++)for(var c=0;c<N;c++)if(!grid[r][c])f.push([r,c]);
+ if(!f.length)return null;var p=f[Math.floor(Math.random()*f.length)];grid[p[0]][p[1]]=Math.random()<.9?2:4;return p}
+function reset(){grid=empty();score=0;over=false;won=false;keepGoing=false;prev=null;msg.style.display="none";var a=spawn(),b=spawn();draw(a,b,[]);save()}
+function pos(i){return "calc(10px + "+i+" * (( 100% - 20px - 30px)/4 + 10px))"}
+function draw(newP,extra,merged){
+ var old=board.querySelectorAll(".tile,.cell");for(var i=0;i<old.length;i++)old[i].remove();
+ for(var r=0;r<N;r++)for(var c=0;c<N;c++){
+  var cl=document.createElement("div");cl.className="cell";cl.style.left=pos(c);cl.style.top=pos(r);board.insertBefore(cl,msg)}
+ for(r=0;r<N;r++)for(c=0;c<N;c++){var v=grid[r][c];if(!v)continue;
+  var t=document.createElement("div");t.className="tile";t.textContent=v;
+  t.style.left=pos(c);t.style.top=pos(r);t.style.background=COL[v]||"#ffd700";
+  t.style.fontSize=(v<100?"9vw":v<1000?"7.5vw":"6vw");t.style.fontSize="min("+t.style.fontSize+",44px)";
+  if(v>=8&&v<=64)t.style.color="#fff";
+  if(newP&&newP[0]===r&&newP[1]===c)t.classList.add("new");
+  if(merged&&merged.some(function(m){return m[0]===r&&m[1]===c}))t.classList.add("merge");
+  board.insertBefore(t,msg)}
+ document.getElementById("sc").textContent=score;document.getElementById("bs").textContent=best}
+function slide(line){var a=line.filter(Boolean),out=[],gain=0,mg=[];
+ for(var i=0;i<a.length;i++){if(a[i]===a[i+1]){out.push(a[i]*2);gain+=a[i]*2;mg.push(out.length-1);i++}else out.push(a[i])}
+ while(out.length<N)out.push(0);return{line:out,gain:gain,mg:mg}}
+function move(d){ // 0 left,1 up,2 right,3 down
+ if(over)return;var snap=JSON.stringify({g:grid,s:score}),moved=false,gain=0,merged=[];
+ for(var k=0;k<N;k++){var line=[];
+  for(var j=0;j<N;j++){var r=d%2===0?k:(d===1?j:N-1-j),c=d%2===0?(d===0?j:N-1-j):k;line.push(grid[r][c])}
+  var s=slide(line);gain+=s.gain;
+  for(j=0;j<N;j++){var rr=d%2===0?k:(d===1?j:N-1-j),cc=d%2===0?(d===0?j:N-1-j):k;
+   if(grid[rr][cc]!==s.line[j])moved=true;grid[rr][cc]=s.line[j];if(s.mg.indexOf(j)>-1)merged.push([rr,cc])}}
+ if(!moved)return;
+ prev=snap;score+=gain;if(score>best)best=score;
+ var p=spawn();draw(p,null,merged);
+ if(!won&&!keepGoing&&grid.some(function(r){return r.indexOf(2048)>-1})){won=true;show("Вы собрали 2048! 🎉","Продолжить",function(){keepGoing=true;msg.style.display="none";save()})}
+ else if(!canMove()){over=true;show("Игра окончена<br><small style='font-size:18px;opacity:.8'>Счёт: "+score+"</small>","Ещё раз",reset)}
+ save()}
+function canMove(){for(var r=0;r<N;r++)for(var c=0;c<N;c++){if(!grid[r][c])return true;
+ if(c<N-1&&grid[r][c]===grid[r][c+1])return true;if(r<N-1&&grid[r][c]===grid[r+1][c])return true}return false}
+function show(t,b,fn){document.getElementById("mt").innerHTML=t;var mb=document.getElementById("mb");mb.textContent=b;mb.onclick=fn;msg.style.display="flex"}
+document.getElementById("new").onclick=reset;
+document.getElementById("undo").onclick=function(){if(!prev||over&&false)return;var s=JSON.parse(prev);grid=s.g;score=s.s;prev=null;over=false;msg.style.display="none";draw();save()};
+var sx,sy;
+document.addEventListener("touchstart",function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY},{passive:true});
+document.addEventListener("touchend",function(e){if(sx==null)return;var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;sx=null;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
+ if(Math.abs(dx)>Math.abs(dy))move(dx<0?0:2);else move(dy<0?1:3)},{passive:true});
+document.addEventListener("keydown",function(e){var m={37:0,38:1,39:2,40:3,65:0,87:1,68:2,83:3}[e.keyCode];if(m!=null){e.preventDefault();move(m)}});
+window.__g={move:move,get grid(){return grid},set grid(v){grid=v;draw()},get score(){return score},get over(){return over},reset:reset,get best(){return best}};
+try{if(window.Telegram&&Telegram.WebApp)Telegram.WebApp.expand()}catch(e){}
+if(load())draw();else reset();
+})();
+</script></body></html>
